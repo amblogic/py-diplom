@@ -5,6 +5,9 @@ from rest_framework.response import Response
 from rest_framework.authtoken.models import Token
 from django.http import JsonResponse
 import yaml
+import requests
+import logging
+from requests.exceptions import RequestException, Timeout, HTTPError
 from urllib.request import urlopen
 from .models import ProductParameter
 
@@ -31,7 +34,7 @@ from .serializers import (
     ProductInfoSerializer,
     OrderSerializer,
 )
-
+logger = logging.getLogger(__name__)
 
 class UserViewSet(viewsets.GenericViewSet):
     serializer_class = UserSerializer
@@ -58,13 +61,13 @@ class UserViewSet(viewsets.GenericViewSet):
         Token.objects.filter(user=request.user).delete()
         return Response(status=204)
 
-    #Запрос сведений о себе
+    # Запрос сведений о себе
     @action(detail=False, methods=["get"], permission_classes=[IsAuthenticated])
     def me(self, request):
         serializer = self.get_serializer(request.user)
         return Response(serializer.data)
 
-    #Смена типа у своего пользователя
+    # Смена типа у своего пользователя
     @action(detail=False, methods=["post"], permission_classes=[IsAuthenticated])
     def set_type(self, request):
         new_type = request.data.get("type")
@@ -202,6 +205,25 @@ class OrderViewSet(viewsets.ModelViewSet):
             basket.items.filter(product_info_id=product_info_id).delete()
             return Response(self.get_serializer(basket).data)
 
+    @action(detail=True, methods=["post"])
+    def confirm(self, request, pk=None):
+        order = self.get_object()
+        if order.status != "basket":
+            return Response({"error": "Подтвердить можно только корзину"}, status=400)
+        if not order.items.exists():
+            return Response({"error": "Корзина пуста"}, status=400)
+
+        contact_id = request.data.get("contact_id")
+        if not contact_id:
+            return Response({"error": "Не передан contact_id"}, status=400)
+        contact = get_object_or_404(Contact, id=contact_id, user=request.user)
+
+        order.contact = contact
+        order.status = "new"
+        order.save()
+
+        return Response(self.get_serializer(order).data, status=200)
+
 
 def ping(request):
     return JsonResponse({"status": "ok", "message": "Сервер работает"})
@@ -223,16 +245,37 @@ def partner_update(request):
             status=400,
         )
 
-    stream = urlopen(url).read()
-    data = yaml.safe_load(stream)
+    try:
+        response = requests.get(url, timeout=10)
+        response.raise_for_status()
+        data = yaml.safe_load(response.text)
+    except Timeout:
+        return Response(
+            {"Status": False, "Error": "Таймаут при загрузке файла"}, status=504
+        )
+    except HTTPError as e:
+        return Response(
+            {"Status": False, "Error": f"HTTP ошибка: {e.response.status_code}"},
+            status=502,
+        )
+    except RequestException as e:
+        return Response(
+            {"Status": False, "Error": f"Ошибка сети: {str(e)}"}, status=502
+        )
+    except yaml.YAMLError:
+        return Response({"Status": False, "Error": "Некорректный YAML"}, status=400)
 
     shop, _ = Shop.objects.get_or_create(name=data["shop"])
 
     for cat in data["categories"]:
-        category, _ = Category.objects.get_or_create(
+        category, created = Category.objects.get_or_create(
             id=cat["id"],
             defaults={"name": cat["name"]},
         )
+        if not created and category.name != cat["name"]:
+            # Категория с таким ID уже существует, но с другим именем — предупреждение
+            logger.warning(f"Category ID {cat['id']} already exists with name '{category.name}', "
+                        f"supplier sent '{cat['name']}'")
         category.shops.add(shop)
 
     ProductInfo.objects.filter(shop=shop).delete()

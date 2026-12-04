@@ -243,6 +243,14 @@ class Order(models.Model):
     status = models.CharField(
         max_length=20, choices=STATE_CHOICES, verbose_name="Статус"
     )
+    contact = models.ForeignKey(
+        Contact,
+        verbose_name="Контакт",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="orders",
+    )
 
     class Meta:
         verbose_name = "Заказ"

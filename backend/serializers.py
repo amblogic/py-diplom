@@ -94,10 +94,11 @@ class OrderItemSerializer(serializers.ModelSerializer):
 class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     total_sum = serializers.SerializerMethodField()
+    contact = ContactSerializer(read_only=True)
 
     class Meta:
         model = Order
-        fields = ['id', 'dt', 'status', 'items', 'total_sum']
+        fields = ['id', 'dt', 'status', 'items', 'total_sum', 'contact']
 
     def get_total_sum(self, obj):
         total = 0

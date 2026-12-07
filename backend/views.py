@@ -3,13 +3,17 @@ from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.authtoken.models import Token
+from django.contrib.auth.tokens import default_token_generator
 from django.http import JsonResponse
+from django.http import HttpResponse
+from django.utils.encoding import force_str
+from django.utils.http import urlsafe_base64_decode
 import yaml
 import requests
 import logging
 from requests.exceptions import RequestException, Timeout, HTTPError
 from urllib.request import urlopen
-from .models import ProductParameter
+from .models import ProductParameter, User
 
 from rest_framework.decorators import api_view, permission_classes
 
@@ -25,7 +29,6 @@ from .models import (
 )
 from .serializers import (
     UserSerializer,
-    LoginSerializer,
     ContactSerializer,
     ShopSerializer,
     CategorySerializer,
@@ -34,38 +37,14 @@ from .serializers import (
     ProductInfoSerializer,
     OrderSerializer,
 )
+
 logger = logging.getLogger(__name__)
 
-class UserViewSet(viewsets.GenericViewSet):
+
+class UserViewSet(viewsets.ModelViewSet):
     serializer_class = UserSerializer
+    queryset = User.objects.all()
     permission_classes = [AllowAny]
-
-    @action(detail=False, methods=["post"])
-    def register(self, request):
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        user = serializer.save()
-        token, _ = Token.objects.get_or_create(user=user)
-        return Response({"token": token.key}, status=201)
-
-    @action(detail=False, methods=["post"])
-    def login(self, request):
-        serializer = LoginSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        user = serializer.validated_data["user"]
-        token, _ = Token.objects.get_or_create(user=user)
-        return Response({"token": token.key})
-
-    @action(detail=False, methods=["post"], permission_classes=[IsAuthenticated])
-    def logout(self, request):
-        Token.objects.filter(user=request.user).delete()
-        return Response(status=204)
-
-    # Запрос сведений о себе
-    @action(detail=False, methods=["get"], permission_classes=[IsAuthenticated])
-    def me(self, request):
-        serializer = self.get_serializer(request.user)
-        return Response(serializer.data)
 
     # Смена типа у своего пользователя
     @action(detail=False, methods=["post"], permission_classes=[IsAuthenticated])
@@ -229,6 +208,36 @@ def ping(request):
     return JsonResponse({"status": "ok", "message": "Сервер работает"})
 
 
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def activate_get(request):
+    uid = request.query_params.get("uid")
+    token = request.query_params.get("token")
+
+    try:
+        user = User.objects.get(pk=force_str(urlsafe_base64_decode(uid)))
+    except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+        return HttpResponse(
+            "<h1>Неверная ссылка активации</h1><p>uid некорректен.</p>",
+            status=400,
+        )
+
+    if not default_token_generator.check_token(user, token):
+        return HttpResponse(
+            "<h1>Неверная или истёкшая ссылка</h1>"
+            "<p>Запросите письмо повторно: POST /api/auth/users/resend_activation/</p>",
+            status=400,
+        )
+
+    user.is_active = True
+    user.save(update_fields=["is_active"])
+    return HttpResponse(
+        "<h1>Аккаунт активирован</h1>"
+        "<p>Теперь можно войти: POST /api/auth/token/login/</p>",
+        status=200,
+    )
+
+
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def partner_update(request):
@@ -274,8 +283,10 @@ def partner_update(request):
         )
         if not created and category.name != cat["name"]:
             # Категория с таким ID уже существует, но с другим именем — предупреждение
-            logger.warning(f"Category ID {cat['id']} already exists with name '{category.name}', "
-                        f"supplier sent '{cat['name']}'")
+            logger.warning(
+                f"Category ID {cat['id']} already exists with name '{category.name}', "
+                f"supplier sent '{cat['name']}'"
+            )
         category.shops.add(shop)
 
     ProductInfo.objects.filter(shop=shop).delete()

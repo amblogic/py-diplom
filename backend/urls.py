@@ -12,6 +12,7 @@ from .views import (
     OrderViewSet,
     ping,
     partner_update,
+    activate_get
 )
 
 router = DefaultRouter()
@@ -30,6 +31,7 @@ urlpatterns = [
         include("django_rest_passwordreset.urls", namespace="password_reset"),
     ),
     path("partner/update/", partner_update, name="partner-update"),
+    path("auth/users/activate/", activate_get, name="activate-get"),
     path("auth/", include("djoser.urls")),
     path("auth/", include("djoser.urls.authtoken")),
 ] + router.urls

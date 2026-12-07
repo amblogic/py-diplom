@@ -154,7 +154,7 @@ DJOSER = {
     "LOGIN_FIELD": "email",  # или 'username', в зависимости от вашей модели
     "USER_CREATE_PASSWORD_RETYPE": True,
     "SERIALIZERS": {
-        "user_create": "backend.serializers.UserSerializer",  # если нужен кастом
+        "user_create": "backend.serializers.UserCreateSerializer",
     },
 }
 

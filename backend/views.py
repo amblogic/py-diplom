@@ -6,6 +6,7 @@ from rest_framework.authtoken.models import Token
 from django.contrib.auth.tokens import default_token_generator
 from django.http import JsonResponse
 from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 import yaml
@@ -195,6 +196,7 @@ class OrderViewSet(viewsets.ModelViewSet):
         contact_id = request.data.get("contact_id")
         if not contact_id:
             return Response({"error": "Не передан contact_id"}, status=400)
+
         contact = get_object_or_404(Contact, id=contact_id, user=request.user)
 
         order.contact = contact

@@ -1,107 +1,145 @@
-from django.contrib.auth import get_user_model, authenticate
+from djoser.serializers import UserCreateSerializer as BaseUserCreateSerializer
 from rest_framework import serializers
 
 from .models import (
-    Shop, Category, Product, ProductInfo, Parameter,
-    ProductParameter, Order, OrderItem, Contact,
+    Category,
+    Contact,
+    Order,
+    OrderItem,
+    Parameter,
+    Product,
+    ProductInfo,
+    ProductParameter,
+    Shop,
+    User,
 )
-
-User = get_user_model()
-
-
-class PartnerUpdateSerializer(serializers.Serializer):
-    url = serializers.URLField()
-
-class ContactSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Contact
-        fields = ['id', 'city', 'street', 'address', 'phone']
 
 
 class UserSerializer(serializers.ModelSerializer):
+    """Используется в UserViewSet (CRUD, /users/, /users/set_type/)."""
+
     class Meta:
         model = User
-        fields = ['id', 'email', 'username', 'first_name', 'last_name',
-                  'company', 'position', 'type', 'password']
-        extra_kwargs = {'password': {'write_only': True}}
+        fields = (
+            "id",
+            "email",
+            "username",
+            "first_name",
+            "last_name",
+            "company",
+            "position",
+            "type",
+        )
+        read_only_fields = ("id", "email", "username")
+
+
+class UserCreateSerializer(BaseUserCreateSerializer):
+    """Используется djoser-ом при POST /api/v1/auth/users/."""
+
+    class Meta(BaseUserCreateSerializer.Meta):
+        model = User
+        fields = (
+            "id",
+            "email",
+            "username",
+            "password",
+            "re_password",
+            "first_name",
+            "last_name",
+            "company",
+            "position",
+            "type",
+        )
+        extra_kwargs = {
+            "type": {"required": False, "default": "buyer"},
+        }
 
     def create(self, validated_data):
-        # create_user сам захеширует пароль
-        return User.objects.create_user(**validated_data)
-
-
-class LoginSerializer(serializers.Serializer):
-    email = serializers.EmailField()
-    password = serializers.CharField(write_only=True)
-
-    def validate(self, data):
-        user = authenticate(username=data['email'], password=data['password'])
-        if not user:
-            raise serializers.ValidationError('Неверный email или пароль')
-        data['user'] = user
-        return data
+        user_type = validated_data.pop("type", "buyer")
+        user = super().create(validated_data)
+        if user.type != user_type:
+            user.type = user_type
+            user.save(update_fields=["type"])
+        return user
 
 
 class ShopSerializer(serializers.ModelSerializer):
     class Meta:
         model = Shop
-        fields = ['id', 'name', 'url']
+        fields = ("id", "name", "url", "user", "state")
+        read_only_fields = ("id", "user")
 
 
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
-        fields = ['id', 'name']
-
-
-class ProductSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Product
-        fields = ['id', 'name', 'category']
+        fields = ("id", "name", "shops")
 
 
 class ParameterSerializer(serializers.ModelSerializer):
     class Meta:
         model = Parameter
-        fields = ['id', 'name']
+        fields = ("id", "name")
+
+
+class ProductSerializer(serializers.ModelSerializer):
+    category = serializers.CharField(source="category.name", read_only=True)
+
+    class Meta:
+        model = Product
+        fields = ("id", "name", "category")
 
 
 class ProductParameterSerializer(serializers.ModelSerializer):
-    parameter = serializers.CharField(source='parameter.name', read_only=True)
+    parameter = serializers.CharField(source="parameter.name", read_only=True)
 
     class Meta:
         model = ProductParameter
-        fields = ['parameter', 'value']
+        fields = ("id", "parameter", "value")
 
 
 class ProductInfoSerializer(serializers.ModelSerializer):
     product = ProductSerializer(read_only=True)
     shop = ShopSerializer(read_only=True)
-    product_parameters = ProductParameterSerializer(many=True, read_only=True)
+    parameters = ProductParameterSerializer(many=True, read_only=True)
 
     class Meta:
         model = ProductInfo
-        fields = ['id', 'product', 'shop', 'name', 'quantity',
-                  'price', 'price_rrc', 'product_parameters']
+        fields = (
+            "id",
+            "product",
+            "shop",
+            "name",
+            "quantity",
+            "price",
+            "price_rrc",
+            "parameters",
+        )
+
+
+class ContactSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Contact
+        fields = ("id", "city", "street", "address", "phone")
+        read_only_fields = ("id",)
 
 
 class OrderItemSerializer(serializers.ModelSerializer):
+    product_info = ProductInfoSerializer(read_only=True)
+
     class Meta:
         model = OrderItem
-        fields = ['id', 'product_info', 'quantity']
+        fields = ("id", "product_info", "quantity")
 
 
 class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
-    total_sum = serializers.SerializerMethodField()
     contact = ContactSerializer(read_only=True)
+    total_sum = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
-        fields = ['id', 'dt', 'status', 'items', 'total_sum', 'contact']
+        fields = ("id", "dt", "status", "items", "contact", "total_sum")
 
     def get_total_sum(self, obj):
-        total = 0
-        for item in obj.items.all():
-            total += item.product_info.price * item.quantity
-        return total
+        return sum(i.product_info.price * i.quantity for i in obj.items.all())

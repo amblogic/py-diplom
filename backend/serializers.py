@@ -34,7 +34,9 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class UserCreateSerializer(BaseUserCreateSerializer):
-    """Используется djoser-ом при POST /api/v1/auth/users/."""
+    type = serializers.ChoiceField(
+        choices=("buyer", "shop"), required=False, default="buyer"
+    )
 
     class Meta(BaseUserCreateSerializer.Meta):
         model = User
@@ -43,31 +45,32 @@ class UserCreateSerializer(BaseUserCreateSerializer):
             "email",
             "username",
             "password",
-            "re_password",
             "first_name",
             "last_name",
             "company",
             "position",
             "type",
         )
-        extra_kwargs = {
-            "type": {"required": False, "default": "buyer"},
-        }
 
     def create(self, validated_data):
         user_type = validated_data.pop("type", "buyer")
+
+        # djoser вызовет User.objects.create_user(**validated_data)
         user = super().create(validated_data)
+
+        # принудительно выставляем type ещё раз после создания
         if user.type != user_type:
-            user.type = user_type
-            user.save(update_fields=["type"])
+            User.objects.filter(pk=user.pk).update(type=user_type)
+            user.refresh_from_db(fields=["type"])
+
         return user
 
 
 class ShopSerializer(serializers.ModelSerializer):
     class Meta:
         model = Shop
-        fields = ("id", "name", "url", "user", "state")
-        read_only_fields = ("id", "user")
+        fields = ("id", "name", "url", "state")
+        read_only_fields = "id"
 
 
 class CategorySerializer(serializers.ModelSerializer):

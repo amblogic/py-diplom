@@ -151,8 +151,8 @@ REST_FRAMEWORK = {
 DJOSER = {
     "SEND_ACTIVATION_EMAIL": True,
     "ACTIVATION_URL": "api/auth/users/activate/?uid={uid}&token={token}",
-    "LOGIN_FIELD": "email",  # или 'username', в зависимости от вашей модели
-    "USER_CREATE_PASSWORD_RETYPE": True,
+    "LOGIN_FIELD": "email",  
+    "USER_CREATE_PASSWORD_RETYPE": False,
     "SERIALIZERS": {
         "user_create": "backend.serializers.UserCreateSerializer",
     },

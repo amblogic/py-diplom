@@ -21,7 +21,6 @@ def shop_data():
         "email": "shop@example.com",
         "username": "shopuser",
         "password": "strongpass123",
-        "re_password": "strongpass123",
         "type": "shop",
     }
 
@@ -32,7 +31,6 @@ def buyer_data():
         "email": "buyer@example.com",
         "username": "buyeruser",
         "password": "strongpass123",
-        "re_password": "strongpass123",
         "type": "buyer",
     }
 

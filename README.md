@@ -54,7 +54,7 @@ Django REST API интернет-магазина: каталог, корзин�
 
    python manage.py runserver
 
-API: http://127.0.0.1:8000/api/
+API: http://127.0.0.1:8000/api
 Админка: http://127.0.0.1:8000/admin/
 
 Для отладки почты без реальной отправки добавьте в .env:
@@ -73,18 +73,18 @@ API: http://127.0.0.1:8000/api/
 
 ### Аутентификация
 
-POST   /auth/users/                     Регистрация (is_active=False) + письмо активации
-POST   /auth/users/activation/          Активация: {uid, token} в теле
-POST   /auth/users/resend_activation/   Повторная отправка письма
-POST   /auth/token/login/               Логин → {"auth_token": "..."}
-POST   /auth/token/logout/              Выход  *auth*
-GET    /auth/users/me/                  Текущий пользователь *auth*
+POST    /auth/users/                     Регистрация (is_active=False) + письмо активации
+POST    /auth/users/activation/          Активация: {uid, token} в теле
+POST    /auth/users/resend_activation/   Повторная отправка письма
+POST    /auth/token/login/               Логин → {"auth_token": "..."}\
+POST    /auth/token/logout/              Выход  *auth*
+GET     /auth/users/me/                  Текущий пользователь *auth*
 
 ### Пользователи
 
-GET    /users/                          Список пользователей *auth*
-GET    /users/{id}/                     Профиль  *auth*
-POST   /users/set_type/                 Сменить type: buyer / shop  *auth*
+GET     /users/                          Список пользователей *auth*
+GET     /users/{id}/                     Профиль  *auth*
+POST    /users/set_type/                 Сменить type: buyer / shop  *auth*
 
 ### Каталог
 

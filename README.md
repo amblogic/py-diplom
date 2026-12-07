@@ -78,7 +78,7 @@ API: http://127.0.0.1:8000/api
 Все пути указаны относительно base_url = http://127.0.0.1:8000/api/.
 Авторизация: заголовок Authorization: Token <auth_token> после логина.
 
-*auth* — требуется авторизация
+<*auth*> — требуется авторизация
 
 ### Аутентификация
 
@@ -90,17 +90,17 @@ POST    /auth/users/resend_activation/   Повторная отправка п�
 
 POST    /auth/token/login/               Логин → {"auth_token": "..."}\
 
-POST    /auth/token/logout/              Выход  *auth*
+POST    /auth/token/logout/              Выход  <*auth*>
 
-GET     /auth/users/me/                  Текущий пользователь *auth*
+GET     /auth/users/me/                  Текущий пользователь <*auth*>
 
 ### Пользователи
 
-GET     /users/                          Список пользователей *auth*
+GET     /users/                          Список пользователей <*auth*>
 
-GET     /users/{id}/                     Профиль  *auth*
+GET     /users/{id}/                     Профиль  <*auth*>
 
-POST    /users/set_type/                 Сменить type: buyer / shop  *auth*
+POST    /users/set_type/                 Сменить type: buyer / shop  <*auth*>
 
 ### Каталог
 
@@ -114,7 +114,7 @@ GET    /parameters/                     Параметры
 
 GET    /product-info/                   Предложения (фильтры ?shop_id=, ?category_id=)
 
-### Контакты доставки  (*auth* на все методы)
+### Контакты доставки  (<*auth*> на все методы)
 
 GET    /contacts/                       Список контактов пользователя
 
@@ -126,7 +126,7 @@ PATCH  /contacts/{id}/                  Частично изменить
 
 DELETE /contacts/{id}/                  Удалить
 
-### Корзина и заказы  (*auth* на все методы)
+### Корзина и заказы  (<*auth*> на все методы)
 
 GET    /orders/basket/                  Текущая корзина
 
@@ -144,7 +144,7 @@ GET    /orders/{id}/                    Детали заказа
 
 Статусы заказа: basket → new → confirmed → assembled → sent → delivered / canceled.
 
-### Импорт товаров  (*auth* на все методы)
+### Импорт товаров  (<*auth*> на все методы)
 
 POST   /partner/update/                 YAML по URL: {"url": "https://..."}. Только type=shop.
                                         Ошибки: 400/502/504

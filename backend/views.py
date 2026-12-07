@@ -136,20 +136,20 @@ class OrderViewSet(viewsets.ModelViewSet):
         basket = self._basket()
 
         if request.method == "GET":
-            return JsonResponse(self.get_serializer(basket).data)
+            return Response(self.get_serializer(basket).data)
 
         if request.method == "POST":
             items = request.data.get("items", [])
 
+            # валидация
             for item in items:
                 product_info_id = item.get("product_info")
-                try:
-                    product_info = ProductInfo.objects.get(id=item["product_info"])
-                except ProductInfo.DoesNotExist:
-                    return JsonResponse(
+                if not ProductInfo.objects.filter(id=product_info_id).exists():
+                    return Response(
                         {"error": f"Товар с id={product_info_id} не найден"}, status=404
                     )
 
+            # создание/обновление
             for item in items:
                 product_info = ProductInfo.objects.get(id=item["product_info"])
                 OrderItem.objects.update_or_create(
@@ -157,7 +157,7 @@ class OrderViewSet(viewsets.ModelViewSet):
                     product_info=product_info,
                     defaults={"quantity": item["quantity"]},
                 )
-            return JsonResponse(self.get_serializer(basket).data, status=201)
+            return Response(self.get_serializer(basket).data, status=201)
 
         if request.method == "PUT":
             items = request.data.get("items", [])
@@ -165,7 +165,7 @@ class OrderViewSet(viewsets.ModelViewSet):
             for item in items:
                 product_info_id = item.get("product_info")
                 if not ProductInfo.objects.filter(id=product_info_id).exists():
-                    return JsonResponse(
+                    return Response(
                         {"error": f"Товар с id={product_info_id} не найден"},
                         status=404,
                     )
@@ -178,26 +178,24 @@ class OrderViewSet(viewsets.ModelViewSet):
                     product_info=product_info,
                     quantity=item["quantity"],
                 )
-            return JsonResponse(self.get_serializer(basket).data)
+            return Response(self.get_serializer(basket).data)
 
         if request.method == "DELETE":
             product_info_id = request.data.get("product_info_id")
             basket.items.filter(product_info_id=product_info_id).delete()
-            return JsonResponse(self.get_serializer(basket).data)
+            return Response(self.get_serializer(basket).data)
 
     @action(detail=True, methods=["post"])
     def confirm(self, request, pk=None):
         order = self.get_object()
         if order.status != "basket":
-            return JsonResponse(
-                {"error": "Подтвердить можно только корзину"}, status=400
-            )
+            return Response({"error": "Подтвердить можно только корзину"}, status=400)
         if not order.items.exists():
-            return JsonResponse({"error": "Корзина пуста"}, status=400)
+            return Response({"error": "Корзина пуста"}, status=400)
 
         contact_id = request.data.get("contact_id")
         if not contact_id:
-            return JsonResponse({"error": "Не передан contact_id"}, status=400)
+            return Response({"error": "Не передан contact_id"}, status=400)
 
         contact = get_object_or_404(Contact, id=contact_id, user=request.user)
 
@@ -205,7 +203,7 @@ class OrderViewSet(viewsets.ModelViewSet):
         order.status = "new"
         order.save()
 
-        return JsonResponse(self.get_serializer(order).data, status=200)
+        return Response(self.get_serializer(order).data, status=200)
 
 
 def ping(request):
@@ -246,14 +244,14 @@ def activate_get(request):
 @permission_classes([IsAuthenticated])
 def partner_update(request):
     if request.user.type != "shop":
-        return JsonResponse(
+        return Response(
             {"Status": False, "Error": "Только для магазинов"},
             status=403,
         )
 
     url = request.data.get("url")
     if not url:
-        return JsonResponse(
+        return Response(
             {"Status": False, "Error": "Не передан url"},
             status=400,
         )
@@ -263,20 +261,20 @@ def partner_update(request):
         response.raise_for_status()
         data = yaml.safe_load(response.text)
     except Timeout:
-        return JsonResponse(
+        return Response(
             {"Status": False, "Error": "Таймаут при загрузке файла"}, status=504
         )
     except HTTPError as e:
-        return JsonResponse(
+        return Response(
             {"Status": False, "Error": f"HTTP ошибка: {e.response.status_code}"},
             status=502,
         )
     except RequestException as e:
-        return JsonResponse(
+        return Response(
             {"Status": False, "Error": f"Ошибка сети: {str(e)}"}, status=502
         )
     except yaml.YAMLError:
-        return JsonResponse({"Status": False, "Error": "Некорректный YAML"}, status=400)
+        return Response({"Status": False, "Error": "Некорректный YAML"}, status=400)
 
     shop, _ = Shop.objects.get_or_create(name=data["shop"])
 
@@ -319,4 +317,4 @@ def partner_update(request):
                 value=str(value),
             )
 
-    return JsonResponse({"Status": True})
+    return Response({"Status": True})

@@ -69,8 +69,8 @@ class UserCreateSerializer(BaseUserCreateSerializer):
 class ShopSerializer(serializers.ModelSerializer):
     class Meta:
         model = Shop
-        fields = ("id", "name", "url", "state")
-        read_only_fields = "id"
+        fields = ("id", "name", "url")
+        read_only_fields = ("id",)
 
 
 class CategorySerializer(serializers.ModelSerializer):

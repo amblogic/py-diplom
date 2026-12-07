@@ -189,10 +189,16 @@ def test_confirm_basket(buyer_client, product_info, contact):
     assert resp.data["status"] == "new"
 
 
+def _extract_list(data):
+    """Достаёт список из ответа DRF: list или пагинированный dict."""
+    if isinstance(data, dict):
+        return data.get("results", [])
+    return data
+
+
 # ---------- 12. Список заказов buyer ----------
 @pytest.mark.django_db
 def test_get_orders_for_buyer(buyer_client, product_info, contact):
-    # Создаём и подтверждаем заказ
     buyer_client.post(
         "/api/orders/basket/",
         {"items": [{"product_info": product_info.id, "quantity": 1}]},
@@ -209,7 +215,9 @@ def test_get_orders_for_buyer(buyer_client, product_info, contact):
 
     resp = buyer_client.get("/api/orders/")
     assert resp.status_code == 200
-    assert len(resp.data) >= 1
+    orders = _extract_list(resp.data)
+    assert len(orders) >= 1
+    assert any(o["id"] == order_id for o in orders)
 
 
 # ---------- 13. Список заказов shop ----------
@@ -239,6 +247,6 @@ def test_get_orders_for_shop(auth_client, buyer_client, product_info, contact):
     # Запрос от shop
     resp = auth_client.get("/api/orders/")
     assert resp.status_code == 200
-    # Заказ покупателя не должен быть виден магазину (пока логика не расширена)
-    # Если вы добавите фильтрацию по items__product_info__shop, тест нужно будет обновить.
-    assert all(order["id"] != order_id for order in resp.data)
+    orders = _extract_list(resp.data)
+    # Заказ покупателя не должен быть виден магазину
+    assert all(o["id"] != order_id for o in orders)

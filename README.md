@@ -18,9 +18,13 @@ Django REST API интернет-магазина: каталог, корзин�
 1. Клонирование и окружение:
 
    git clone https://github.com/amblogic/py-diplom.git
+   
    cd py-diplom
+
    python -m venv venv
+   
    source venv/bin/activate
+   
    pip install -r requirements.txt
 
    На Windows активация: venv\Scripts\activate
